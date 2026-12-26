@@ -1,0 +1,1321 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>坐姿監測與關懷系統</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --panel: #1e293b;
+      --panel-2: #0b1220;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --ok: #22c55e;
+      --warn: #eab308;
+      --danger: #ef4444;
+      --accent: #38bdf8;
+      --border: #334155;
+      --care-bg: #172a3a;
+      --care-border: #38bdf8;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans TC", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.55;
+      transition: background-color 0.25s ease, color 0.25s ease;
+    }
+    .wrap {
+      max-width: 1120px;
+      margin: 0 auto;
+      padding: 20px;
+      display: grid;
+      gap: 16px;
+    }
+    .header {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 16px 20px;
+    }
+    .header h1 { margin: 0; font-size: 1.25rem; }
+    .sub { color: var(--muted); font-size: 0.9rem; }
+    .theme-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 10px 16px;
+      font-size: 0.9rem;
+    }
+    .theme-label { color: var(--muted); margin-right: 4px; }
+    .swatch-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 10px;
+      border-radius: 999px;
+      font-size: 0.85rem;
+      background: var(--panel-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+      cursor: pointer;
+    }
+    .swatch-btn.active {
+      border-color: var(--accent);
+      outline: 2px solid var(--accent);
+    }
+    .swatch-dot {
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+      border: 1px solid rgba(128, 128, 128, 0.4);
+      display: inline-block;
+    }
+    .color-picker-wrap {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      margin-left: auto;
+      color: var(--muted);
+      font-size: 0.85rem;
+    }
+    input[type="color"] {
+      width: 30px;
+      height: 26px;
+      padding: 0;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      background: transparent;
+      cursor: pointer;
+    }
+    .banner {
+      border-radius: 12px;
+      padding: 12px 16px;
+      font-weight: 600;
+      border: 2px solid var(--border);
+      background: var(--panel-2);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+    }
+    .banner.ok { border-color: var(--ok); color: var(--ok); }
+    .banner.warn { border-color: var(--warn); color: var(--warn); }
+    .banner.danger { border-color: var(--danger); color: var(--danger); }
+
+    .toast-fallback {
+      position: fixed;
+      top: 18px;
+      right: 18px;
+      max-width: 360px;
+      background: var(--panel);
+      color: var(--text);
+      border: 2px solid var(--warn);
+      border-radius: 14px;
+      padding: 14px 16px;
+      box-shadow: 0 18px 40px rgba(0, 0, 0, 0.35);
+      z-index: 60;
+      display: none;
+      gap: 6px;
+    }
+    .toast-fallback.show { display: grid; }
+    .toast-fallback.danger { border-color: var(--danger); }
+    .toast-title { font-weight: 700; font-size: 0.98rem; }
+    .toast-body { font-size: 0.88rem; color: var(--muted); }
+
+    .grid {
+      display: grid;
+      grid-template-columns: 1.25fr 1fr;
+      gap: 16px;
+    }
+    @media (max-width: 860px) {
+      .grid { grid-template-columns: 1fr; }
+      .color-picker-wrap { margin-left: 0; }
+    }
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 16px;
+      display: grid;
+      gap: 12px;
+    }
+    .video-box {
+      position: relative;
+      border-radius: 12px;
+      overflow: hidden;
+      background: #000;
+      border: 4px solid var(--border);
+      aspect-ratio: 4 / 3;
+      transition: border-color 0.2s ease;
+    }
+    .video-box.state-ok { border-color: var(--ok); }
+    .video-box.state-warn { border-color: var(--warn); }
+    .video-box.state-danger { border-color: var(--danger); }
+    video {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      transform: scaleX(-1);
+      display: block;
+    }
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    button, select {
+      background: var(--panel-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 9px 12px;
+      font-size: 0.92rem;
+      cursor: pointer;
+    }
+    button.primary {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #ffffff;
+      font-weight: 600;
+    }
+    button.active {
+      border-color: var(--accent);
+      outline: 2px solid var(--accent);
+      font-weight: 600;
+    }
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 10px;
+    }
+    .stat {
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 12px;
+    }
+    .stat .label { color: var(--muted); font-size: 0.8rem; }
+    .stat .val { font-size: 1.15rem; font-weight: 700; margin-top: 2px; }
+    .care-box {
+      background: var(--care-bg);
+      border: 1px solid var(--care-border);
+      border-radius: 12px;
+      padding: 12px 14px;
+    }
+    .care-box h3 { margin: 0 0 6px; font-size: 1rem; color: var(--accent); }
+    .care-box ul { margin: 6px 0 0 18px; padding: 0; color: var(--text); font-size: 0.92rem; }
+    .history-box {
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px 14px;
+      display: grid;
+      gap: 8px;
+    }
+    .history-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.84rem;
+    }
+    .history-table th, .history-table td {
+      padding: 6px 4px;
+      border-bottom: 1px solid var(--border);
+      text-align: left;
+    }
+    .history-table th { color: var(--muted); font-weight: 600; }
+    .history-table tr:last-child td { border-bottom: none; }
+    .delta-pos { color: var(--ok); font-weight: 700; }
+    .delta-neg { color: var(--danger); font-weight: 700; }
+    .row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .small { font-size: 0.84rem; color: var(--muted); }
+    canvas { display: none; }
+
+    .tour-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(2, 6, 23, 0.72);
+      backdrop-filter: blur(4px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 50;
+    }
+    .tour-backdrop.open { display: flex; }
+    .tour-modal {
+      width: 100%;
+      max-width: 560px;
+      background: var(--panel);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 24px;
+      display: grid;
+      gap: 14px;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.35);
+    }
+    .tour-dots { display: flex; gap: 6px; }
+    .tour-dot {
+      height: 6px;
+      flex: 1;
+      border-radius: 999px;
+      background: var(--border);
+    }
+    .tour-dot.active { background: var(--accent); }
+    .tour-title { margin: 0; font-size: 1.22rem; }
+    .tour-list {
+      margin: 0;
+      padding-left: 20px;
+      display: grid;
+      gap: 8px;
+      color: var(--text);
+      font-size: 0.95rem;
+    }
+    .tour-start-box {
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px 14px;
+      font-size: 0.9rem;
+      color: var(--text);
+    }
+    .tour-footer {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      margin-top: 4px;
+    }
+  </style>
+</head>
+<body>
+  <div id="toastFallback" class="toast-fallback" role="status" aria-live="polite">
+    <div class="toast-title" id="toastTitle">坐姿提醒</div>
+    <div class="toast-body" id="toastBody">偵測到姿勢偏離，建議先做 15 秒肩頸伸展。</div>
+  </div>
+
+  <div class="wrap">
+    <div class="header">
+      <div>
+        <h1>坐姿監測與關懷系統</h1>
+        <div class="sub">本機灰階比對 · 不錄影不上傳 · 含健康分數與本機良率趨勢</div>
+      </div>
+      <div class="controls">
+        <button id="btnOpenTour">使用導覽</button>
+        <button id="btnToggleCam" class="primary">開啟鏡頭</button>
+        <button id="btnCalibrate">校準基準（8 幀）</button>
+        <button id="btnResetCooldown">重置冷卻</button>
+        <button id="btnResetStats">重設本次</button>
+      </div>
+    </div>
+
+    <div class="theme-bar" aria-label="網頁配色設定">
+      <span class="theme-label">介面配色：</span>
+      <button class="swatch-btn" data-theme="night"><span class="swatch-dot" style="background:#0f172a;"></span>沉穩夜藍</button>
+      <button class="swatch-btn" data-theme="cream"><span class="swatch-dot" style="background:#f8f5ef;"></span>溫柔奶白</button>
+      <button class="swatch-btn" data-theme="forest"><span class="swatch-dot" style="background:#eef5ef;"></span>森林護眼</button>
+      <button class="swatch-btn" data-theme="warm"><span class="swatch-dot" style="background:#fff4ec;"></span>暖橘好心情</button>
+      <label class="color-picker-wrap">
+        自訂顏色：
+        <input type="color" id="customAccent" value="#38bdf8" title="挑選主色" />
+        <input type="color" id="customBg" value="#0f172a" title="挑選底色" />
+      </label>
+    </div>
+
+    <div id="statusBanner" class="banner ok">
+      <span id="bannerText">尚未開鏡 — 點擊「開啟鏡頭」即可開始</span>
+      <span id="visibilityBadge" class="small">前景中</span>
+    </div>
+
+    <div class="grid">
+      <div class="card">
+        <div id="videoBox" class="video-box">
+          <video id="video" playsinline autoplay muted></video>
+        </div>
+
+        <div class="row">
+          <div class="controls">
+            <button id="btnModeDaily" class="active">日常模式（1m→3m→5m）</button>
+            <button id="btnModeDemo">展示模式（15s）</button>
+            <button id="btnDnd">安靜模式：關</button>
+            <button id="btnTestNotify">測試提醒</button>
+          </div>
+          <label class="small">
+            靈敏度：
+            <select id="sensitivity">
+              <option value="low">低</option>
+              <option value="medium" selected>中（預設）</option>
+              <option value="high">高</option>
+              <option value="ultra">極敏（展示）</option>
+            </select>
+          </label>
+        </div>
+
+        <div class="care-box" id="careBox">
+          <h3 id="careTitle">智慧休息與伸展建議</h3>
+          <div id="careSummary" class="small">開鏡並完成校準後，系統會依坐姿狀況提供伸展引導。</div>
+          <ul id="careSteps">
+            <li>雙腳平放踩地，臀部坐滿椅面約 2/3。</li>
+            <li>螢幕頂端約與視線齊平，減少低頭與前傾。</li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2 style="margin:0; font-size:1.05rem;">姿勢健康分數與即時狀態</h2>
+        <div class="stats">
+          <div class="stat">
+            <div class="label">姿勢健康分數</div>
+            <div class="val" id="healthScore">100 分</div>
+          </div>
+          <div class="stat">
+            <div class="label">本次良好率（坐直 / 總時長）</div>
+            <div class="val" id="goodRate">—</div>
+          </div>
+          <div class="stat">
+            <div class="label">今日良率 / 惡化率</div>
+            <div class="val" id="todayYield" style="font-size:1rem;">— / —</div>
+          </div>
+          <div class="stat">
+            <div class="label">每週進度幅度</div>
+            <div class="val" id="weeklyDelta">—</div>
+          </div>
+          <div class="stat">
+            <div class="label">累積不良時間（本次）</div>
+            <div class="val" id="badTotal">0.0s</div>
+          </div>
+          <div class="stat">
+            <div class="label">冷卻剩餘時間</div>
+            <div class="val" id="cooldownLeft">0.0s</div>
+          </div>
+          <div class="stat">
+            <div class="label">連續不良 / 坐直</div>
+            <div class="val" id="streaks">0.0s / 0.0s</div>
+          </div>
+          <div class="stat">
+            <div class="label">退避階梯 / 提醒次數</div>
+            <div class="val" id="backoffInfo">Lv.1 (1m) · 0 次</div>
+          </div>
+          <div class="stat">
+            <div class="label">差異度 / 暗區比例</div>
+            <div class="val" id="metrics">0.000 / 0.000</div>
+          </div>
+          <div class="stat">
+            <div class="label">判定原因</div>
+            <div class="val" id="reasonsText" style="font-size:0.95rem;">等待基準</div>
+          </div>
+        </div>
+
+        <div class="history-box">
+          <div class="row">
+            <strong style="font-size:0.92rem;">近 7 天良率紀錄（本機儲存）</strong>
+            <div class="controls">
+              <button id="btnExportCsv" style="padding:5px 10px; font-size:0.82rem;">匯出 CSV</button>
+              <button id="btnClearHistory" style="padding:5px 10px; font-size:0.82rem;">清除歷史</button>
+            </div>
+          </div>
+          <div class="small" id="weeklyDetailText">本週加權良率：— · 上週加權良率：—</div>
+          <table class="history-table">
+            <thead>
+              <tr>
+                <th>日期</th>
+                <th>良率</th>
+                <th>惡化率</th>
+                <th>時長</th>
+                <th>提醒</th>
+              </tr>
+            </thead>
+            <tbody id="historyTableBody">
+              <tr><td colspan="5" class="small">尚無歷史紀錄</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="small" id="notifyStatusText">提醒狀態：尚未觸發</div>
+        <div class="small" id="diagText">提醒與降噪：亮度均值對齊 + EMA 平滑，開鏡最多問一次權限並附備援橫幅。</div>
+      </div>
+    </div>
+
+    <canvas id="canvas" width="160" height="120"></canvas>
+  </div>
+
+  <div id="tourBackdrop" class="tour-backdrop" role="dialog" aria-modal="true" aria-labelledby="tourTitle">
+    <div class="tour-modal">
+      <div class="row">
+        <span class="small" id="tourStepLabel">步驟 1 / 4</span>
+        <button id="btnSkipTour">略過</button>
+      </div>
+      <div class="tour-dots" id="tourDots"></div>
+      <h2 class="tour-title" id="tourTitle"></h2>
+      <ul class="tour-list" id="tourBullets"></ul>
+      <div class="tour-start-box" id="tourStartHint"></div>
+      <label class="small" style="display:flex; align-items:center; gap:6px; cursor:pointer;">
+        <input type="checkbox" id="chkDontShowTour" />
+        下次開啟不再自動顯示導覽
+      </label>
+      <div class="tour-footer">
+        <button id="btnTourPrev">上一步</button>
+        <div class="controls">
+          <button id="btnTourNext" class="primary">下一步</button>
+          <button id="btnTourStartCam" class="primary" style="display:none;">開啟鏡頭並開始</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const W = 160, H = 120;
+    const DARK_GRAY_CUTOFF = 65;
+    const BUFFER_MS = 350;
+    const WARN_MS = 2200;
+    const DANGER_MS = 6000;
+    const RECOVERY_MS = 3000;
+    const DAILY_BACKOFF_MS = [60_000, 180_000, 300_000];
+    const DEMO_COOLDOWN_MS = 15_000;
+    const TOUR_STORAGE_KEY = 'posture_guard_tour_hide_v4';
+    const THEME_STORAGE_KEY = 'posture_guard_theme_v2';
+    const HISTORY_STORAGE_KEY = 'posture_guard_daily_history_v1';
+
+    const THEMES = {
+      night:  { bg: '#0f172a', panel: '#1e293b', panel2: '#0b1220', text: '#f8fafc', muted: '#94a3b8', border: '#334155', accent: '#38bdf8', careBg: '#172a3a' },
+      cream:  { bg: '#f8f5ef', panel: '#ffffff', panel2: '#f1ece2', text: '#2c2520', muted: '#75685d', border: '#dfd5c6', accent: '#c07a45', careBg: '#fbf3ea' },
+      forest: { bg: '#eef5ef', panel: '#ffffff', panel2: '#e2ede4', text: '#1d3324', muted: '#56705d', border: '#c9decb', accent: '#2e7d52', careBg: '#eaf5ee' },
+      warm:   { bg: '#fff4ec', panel: '#ffffff', panel2: '#ffe9da', text: '#3a2417', muted: '#85604b', border: '#f4d3bc', accent: '#e07238', careBg: '#fff0e6' }
+    };
+
+    const PRESETS = {
+      low:    { diff: 0.22, dark: 0.45 },
+      medium: { diff: 0.16, dark: 0.38 },
+      high:   { diff: 0.11, dark: 0.31 },
+      ultra:  { diff: 0.065, dark: 0.22 }
+    };
+
+    const TOUR_STEPS = [
+      {
+        title: '1. 鏡頭校準與隱私說明',
+        bullets: [
+          '畫面僅在瀏覽器本機進行黑白比對，不會錄影存檔，也不會上傳至伺服器。',
+          '按下「開啟鏡頭」後，系統會擷取 8 幀建立坐姿基準；若光線改變，可隨時按「校準基準」。',
+          '一般使用建議選「中」；上台展示想更快看到觸發反應，可切到「極敏」。'
+        ],
+        hint: '建議讓頭部與肩膀占滿畫面大半，背景干擾較少時判定會更穩定。'
+      },
+      {
+        title: '2. 提醒分級與冷卻機制',
+        bullets: [
+          '姿勢偏離會先經過短暫緩衝，再依持續時間切換黃框（輕微）或紅框（嚴重）。',
+          '日常模式採用 1m → 3m → 5m 退避冷卻，減少頻繁打擾；展示模式則固定 15 秒。',
+          '開啟「安靜模式」後會關閉聲音與桌面通知，但畫面框色、分數與伸展建議仍會更新。'
+        ],
+        hint: '冷卻與背景巡檢皆以時間戳記對時，切分頁較不易卡死。'
+      },
+      {
+        title: '3. 每日良率與每週進度幅度',
+        bullets: [
+          '系統會自動把良好／不良時長與提醒次數存進本機瀏覽器，計算每日良率、惡化率與近 7 天趨勢。',
+          '每週進度幅度會比較近 7 天與前 7 天的加權良率差值，也可一鍵匯出 CSV 做報告。'
+        ],
+        hint: '「重設本次」只清目前畫面統計；若要刪掉歷史資料，請按「清除歷史」。'
+      },
+      {
+        title: '4. 開始使用',
+        bullets: [
+          '點擊「開啟鏡頭並開始」後，若瀏覽器跳出通知詢問，只會問這一次，之後提醒不再重複彈權限窗。',
+          '若現場裝置或系統封鎖了桌面通知，網頁仍會跳出備援橫幅並保留音效與框色提示。'
+        ],
+        hint: '之後想再次查看說明，點選右上角「使用導覽」即可。'
+      }
+    ];
+
+    const video = document.getElementById('video');
+    const canvas = document.getElementById('canvas');
+    const ctx = canvas.getContext('2d', { willReadFrequently: true });
+
+    const state = {
+      stream: null,
+      running: false,
+      calibrating: false,
+      baselineGray: null,
+      mode: 'daily',
+      dnd: false,
+      backoffIndex: 0,
+      cooldownEndAt: 0,
+      alertCount: 0,
+      lastAlertAt: 0,
+      streakMs: 0,
+      goodStreakMs: 0,
+      sessionTotalMs: 0,
+      sessionGoodMs: 0,
+      sessionBadMs: 0,
+      lastTickAt: null,
+      lastFrameAt: null,
+      smoothDiff: 0,
+      smoothDark: 0,
+      diffRatio: 0,
+      darkRatio: 0,
+      reasons: [],
+      severity: 'ok',
+      lastNotifyStatus: '尚未觸發',
+      tourIndex: 0
+    };
+
+    let historyMap = {};
+    let lastHistoryFlushAt = 0;
+    let audioCtx = null;
+    let rafId = null;
+    let watchdogId = null;
+    let toastTimer = null;
+    let hasAskedNotifyPerm = false;
+
+    function toDateKey(ts = Date.now()) {
+      const d = new Date(ts);
+      const y = d.getFullYear();
+      const m = String(d.getMonth() + 1).padStart(2, '0');
+      const day = String(d.getDate()).padStart(2, '0');
+      return `${y}-${m}-${day}`;
+    }
+
+    function loadHistory() {
+      try {
+        const raw = JSON.parse(localStorage.getItem(HISTORY_STORAGE_KEY) || '{}');
+        historyMap = (raw && typeof raw === 'object') ? raw : {};
+      } catch (_) {
+        historyMap = {};
+      }
+    }
+
+    function saveHistory() {
+      try {
+        localStorage.setItem(HISTORY_STORAGE_KEY, JSON.stringify(historyMap));
+      } catch (_) {}
+    }
+
+    function ensureDayBucket(dateKey) {
+      if (!historyMap[dateKey]) {
+        historyMap[dateKey] = { totalMs: 0, goodMs: 0, badMs: 0, alerts: 0 };
+      }
+      return historyMap[dateKey];
+    }
+
+    function recordDeltaToHistory(startMs, endMs, isGood) {
+      if (endMs <= startMs) return;
+      let cursor = startMs;
+      while (cursor < endMs) {
+        const d = new Date(cursor);
+        const nextMidnight = new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1).getTime();
+        const segEnd = Math.min(endMs, nextMidnight);
+        const segMs = segEnd - cursor;
+        const bucket = ensureDayBucket(toDateKey(cursor));
+        bucket.totalMs += segMs;
+        if (isGood) bucket.goodMs += segMs;
+        else bucket.badMs += segMs;
+        cursor = segEnd;
+      }
+      const now = Date.now();
+      if (now - lastHistoryFlushAt >= 2500) {
+        lastHistoryFlushAt = now;
+        saveHistory();
+      }
+    }
+
+    function recordAlertToHistory() {
+      const bucket = ensureDayBucket(toDateKey(Date.now()));
+      bucket.alerts += 1;
+      lastHistoryFlushAt = Date.now();
+      saveHistory();
+    }
+
+    function sumRange(startOffsetDays, endOffsetDays) {
+      const now = Date.now();
+      const dayMs = 86_400_000;
+      let totalMs = 0, goodMs = 0, badMs = 0, alerts = 0;
+      for (let i = startOffsetDays; i <= endOffsetDays; i++) {
+        const key = toDateKey(now - i * dayMs);
+        const b = historyMap[key];
+        if (!b) continue;
+        totalMs += b.totalMs || 0;
+        goodMs += b.goodMs || 0;
+        badMs += b.badMs || 0;
+        alerts += b.alerts || 0;
+      }
+      return { totalMs, goodMs, badMs, alerts };
+    }
+
+    function formatDurationShort(ms) {
+      const sec = Math.round(ms / 1000);
+      if (sec < 60) return `${sec}s`;
+      const min = Math.floor(sec / 60);
+      if (min < 60) return `${min}m`;
+      const hr = (min / 60).toFixed(1);
+      return `${hr}h`;
+    }
+
+    function renderHistoryUI() {
+      const todayKey = toDateKey(Date.now());
+      const today = historyMap[todayKey] || { totalMs: 0, goodMs: 0, badMs: 0, alerts: 0 };
+
+      const todayYieldEl = document.getElementById('todayYield');
+      if (today.totalMs > 0) {
+        const yieldPct = (today.goodMs / today.totalMs) * 100;
+        const defectPct = (today.badMs / today.totalMs) * 100;
+        todayYieldEl.textContent = `${yieldPct.toFixed(1)}% / ${defectPct.toFixed(1)}%`;
+      } else {
+        todayYieldEl.textContent = '— / —';
+      }
+
+      const thisWeek = sumRange(0, 6);
+      const lastWeek = sumRange(7, 13);
+      const weeklyDeltaEl = document.getElementById('weeklyDelta');
+      const weeklyDetailEl = document.getElementById('weeklyDetailText');
+
+      const thisYield = thisWeek.totalMs > 0 ? (thisWeek.goodMs / thisWeek.totalMs) * 100 : null;
+      const lastYield = lastWeek.totalMs > 0 ? (lastWeek.goodMs / lastWeek.totalMs) * 100 : null;
+
+      weeklyDetailEl.textContent =
+        `本週加權良率：${thisYield !== null ? thisYield.toFixed(1) + '%' : '—'}（${formatDurationShort(thisWeek.totalMs)}） · ` +
+        `上週加權良率：${lastYield !== null ? lastYield.toFixed(1) + '%' : '—'}（${formatDurationShort(lastWeek.totalMs)}）`;
+
+      if (thisYield !== null && lastYield !== null) {
+        const diff = thisYield - lastYield;
+        const sign = diff > 0 ? '+' : '';
+        weeklyDeltaEl.textContent = `${sign}${diff.toFixed(1)}%`;
+        weeklyDeltaEl.className = 'val ' + (diff >= 0 ? 'delta-pos' : 'delta-neg');
+      } else if (thisYield !== null) {
+        weeklyDeltaEl.textContent = '基準建立中';
+        weeklyDeltaEl.className = 'val';
+      } else {
+        weeklyDeltaEl.textContent = '—';
+        weeklyDeltaEl.className = 'val';
+      }
+
+      const tbody = document.getElementById('historyTableBody');
+      const keys = Object.keys(historyMap).sort().reverse().slice(0, 7);
+      if (!keys.length) {
+        tbody.innerHTML = '<tr><td colspan="5" class="small">尚無歷史紀錄</td></tr>';
+        return;
+      }
+      tbody.innerHTML = keys.map(k => {
+        const b = historyMap[k];
+        const yPct = b.totalMs > 0 ? ((b.goodMs / b.totalMs) * 100).toFixed(1) + '%' : '—';
+        const dPct = b.totalMs > 0 ? ((b.badMs / b.totalMs) * 100).toFixed(1) + '%' : '—';
+        return `<tr>
+          <td>${k.slice(5)}</td>
+          <td>${yPct}</td>
+          <td>${dPct}</td>
+          <td>${formatDurationShort(b.totalMs)}</td>
+          <td>${b.alerts || 0}</td>
+        </tr>`;
+      }).join('');
+    }
+
+    function exportHistoryCsv() {
+      const keys = Object.keys(historyMap).sort();
+      const lines = ['date,yield_pct,defect_pct,total_sec,good_sec,bad_sec,alerts'];
+      for (const k of keys) {
+        const b = historyMap[k];
+        const totalSec = ((b.totalMs || 0) / 1000).toFixed(1);
+        const goodSec = ((b.goodMs || 0) / 1000).toFixed(1);
+        const badSec = ((b.badMs || 0) / 1000).toFixed(1);
+        const yPct = b.totalMs > 0 ? ((b.goodMs / b.totalMs) * 100).toFixed(1) : '0.0';
+        const dPct = b.totalMs > 0 ? ((b.badMs / b.totalMs) * 100).toFixed(1) : '0.0';
+        lines.push(`${k},${yPct},${dPct},${totalSec},${goodSec},${badSec},${b.alerts || 0}`);
+      }
+      const blob = new Blob(['\uFEFF' + lines.join('\n')], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `posture-history-${toDateKey()}.csv`;
+      a.click();
+      URL.revokeObjectURL(url);
+    }
+
+    function hexToRgb(hex) {
+      const clean = hex.replace('#', '');
+      if (clean.length !== 6) return { r: 15, g: 23, b: 42 };
+      return {
+        r: parseInt(clean.slice(0, 2), 16),
+        g: parseInt(clean.slice(2, 4), 16),
+        b: parseInt(clean.slice(4, 6), 16)
+      };
+    }
+
+    function mixHex(hexA, hexB, ratio) {
+      const a = hexToRgb(hexA);
+      const b = hexToRgb(hexB);
+      const r = Math.round(a.r + (b.r - a.r) * ratio);
+      const g = Math.round(a.g + (b.g - a.g) * ratio);
+      const bl = Math.round(a.b + (b.b - a.b) * ratio);
+      return '#' + [r, g, bl].map(v => Math.max(0, Math.min(255, v)).toString(16).padStart(2, '0')).join('');
+    }
+
+    function applyThemeVars(t, activeKey = '') {
+      const root = document.documentElement.style;
+      root.setProperty('--bg', t.bg);
+      root.setProperty('--panel', t.panel);
+      root.setProperty('--panel-2', t.panel2);
+      root.setProperty('--text', t.text);
+      root.setProperty('--muted', t.muted);
+      root.setProperty('--border', t.border);
+      root.setProperty('--accent', t.accent);
+      root.setProperty('--care-bg', t.careBg || mixHex(t.panel, t.accent, 0.12));
+      root.setProperty('--care-border', t.accent);
+
+      document.getElementById('customAccent').value = t.accent;
+      document.getElementById('customBg').value = t.bg;
+      document.querySelectorAll('.swatch-btn').forEach(btn => {
+        btn.classList.toggle('active', btn.dataset.theme === activeKey);
+      });
+
+      try {
+        localStorage.setItem(THEME_STORAGE_KEY, JSON.stringify({ key: activeKey, custom: t }));
+      } catch (_) {}
+    }
+
+    function applyPresetTheme(key) {
+      if (!THEMES[key]) return;
+      applyThemeVars(THEMES[key], key);
+    }
+
+    function applyCustomColors() {
+      const accent = document.getElementById('customAccent').value;
+      const bg = document.getElementById('customBg').value;
+      const { r, g, b } = hexToRgb(bg);
+      const light = (0.299 * r + 0.587 * g + 0.114 * b) > 155;
+      applyThemeVars({
+        bg,
+        panel: light ? '#ffffff' : mixHex(bg, '#ffffff', 0.16),
+        panel2: light ? mixHex(bg, '#000000', 0.06) : mixHex(bg, '#000000', 0.22),
+        text: light ? '#231f1b' : '#f8fafc',
+        muted: light ? '#6b6259' : '#a8b3c2',
+        border: light ? mixHex(bg, '#000000', 0.18) : mixHex(bg, '#ffffff', 0.28),
+        accent,
+        careBg: light ? mixHex('#ffffff', accent, 0.12) : mixHex(bg, accent, 0.18)
+      }, '');
+    }
+
+    function renderTour() {
+      const step = TOUR_STEPS[state.tourIndex];
+      const total = TOUR_STEPS.length;
+      document.getElementById('tourStepLabel').textContent = `步驟 ${state.tourIndex + 1} / ${total}`;
+      document.getElementById('tourTitle').textContent = step.title;
+      document.getElementById('tourBullets').innerHTML = step.bullets.map(b => `<li>${b}</li>`).join('');
+      document.getElementById('tourStartHint').innerHTML = step.hint;
+
+      const dotsEl = document.getElementById('tourDots');
+      dotsEl.innerHTML = '';
+      for (let i = 0; i < total; i++) {
+        const d = document.createElement('div');
+        d.className = 'tour-dot' + (i === state.tourIndex ? ' active' : '');
+        dotsEl.appendChild(d);
+      }
+
+      const isLast = state.tourIndex === total - 1;
+      document.getElementById('btnTourPrev').disabled = state.tourIndex === 0;
+      document.getElementById('btnTourNext').style.display = isLast ? 'none' : '';
+      document.getElementById('btnTourStartCam').style.display = isLast ? '' : 'none';
+    }
+
+    function openTour(startIndex = 0) {
+      state.tourIndex = Math.max(0, Math.min(TOUR_STEPS.length - 1, startIndex));
+      renderTour();
+      document.getElementById('tourBackdrop').classList.add('open');
+    }
+
+    function closeTour() {
+      document.getElementById('tourBackdrop').classList.remove('open');
+      const dontShow = document.getElementById('chkDontShowTour').checked;
+      try {
+        if (dontShow) localStorage.setItem(TOUR_STORAGE_KEY, '1');
+      } catch (_) {}
+    }
+
+    function showFallbackToast(level, title, body) {
+      const el = document.getElementById('toastFallback');
+      document.getElementById('toastTitle').textContent = title;
+      document.getElementById('toastBody').textContent = body;
+      el.className = 'toast-fallback show' + (level === 'danger' ? ' danger' : '');
+      if (toastTimer) clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => { el.className = 'toast-fallback'; }, 4500);
+    }
+
+    function playBeep(level) {
+      if (state.dnd) return;
+      try {
+        if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        if (audioCtx.state === 'suspended') audioCtx.resume();
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = level === 'danger' ? 'sawtooth' : 'sine';
+        osc.frequency.value = level === 'danger' ? 880 : 520;
+        const duration = level === 'danger' ? 0.45 : 0.18;
+        gain.gain.setValueAtTime(0.12, audioCtx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + duration);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start();
+        osc.stop(audioCtx.currentTime + duration);
+      } catch (_) {}
+    }
+
+    async function ensureNotificationPermissionOnce(forceAsk = false) {
+      if (!('Notification' in window)) return 'unsupported';
+      if (Notification.permission !== 'default') return Notification.permission;
+      if (hasAskedNotifyPerm && !forceAsk) return Notification.permission;
+      hasAskedNotifyPerm = true;
+      try {
+        return await Notification.requestPermission();
+      } catch (_) {
+        return Notification.permission;
+      }
+    }
+
+    function dispatchNotification(level, reasonText) {
+      const title = level === 'danger' ? '坐姿嚴重偏離提醒' : '坐姿微調提醒';
+      const body = `${reasonText}。建議先做 15 秒肩頸伸展並看遠方。`;
+
+      if (state.dnd) {
+        state.lastNotifyStatus = '安靜模式中（已靜音）';
+        return;
+      }
+
+      showFallbackToast(level, title, body);
+
+      if (!('Notification' in window)) {
+        state.lastNotifyStatus = '不支援桌面通知（已顯示頁內備援橫幅）';
+        return;
+      }
+
+      const perm = Notification.permission;
+      if (perm !== 'granted') {
+        state.lastNotifyStatus = `桌面通知權限為 ${perm}（已顯示頁內備援橫幅）`;
+        return;
+      }
+
+      try {
+        const n = new Notification(title, { body, silent: false });
+        state.lastNotifyStatus = '已送出桌面通知（granted）';
+        n.onshow = () => { state.lastNotifyStatus = '桌面通知已顯示'; updateUI(); };
+        n.onerror = () => { state.lastNotifyStatus = '系統略過桌面通知（已顯示備援橫幅）'; updateUI(); };
+      } catch (err) {
+        state.lastNotifyStatus = `桌面通知失敗：${err.message}`;
+      }
+    }
+
+    function toGrayscale(rgba) {
+      const gray = new Float32Array(W * H);
+      for (let i = 0, p = 0; i < rgba.length; i += 4, p++) {
+        gray[p] = 0.299 * rgba[i] + 0.587 * rgba[i + 1] + 0.114 * rgba[i + 2];
+      }
+      return gray;
+    }
+
+    function captureGrayFrame() {
+      if (!state.running || video.readyState < 2) return null;
+      ctx.drawImage(video, 0, 0, W, H);
+      const frame = ctx.getImageData(0, 0, W, H);
+      return toGrayscale(frame.data);
+    }
+
+    async function calibrateBaseline() {
+      if (!state.running || state.calibrating) return;
+      state.calibrating = true;
+      state.cooldownEndAt = 0;
+      state.backoffIndex = 0;
+      state.streakMs = 0;
+      state.goodStreakMs = 0;
+      state.smoothDiff = 0;
+      state.smoothDark = 0;
+      updateUI();
+
+      await new Promise(r => setTimeout(r, 250));
+      const frames = [];
+      for (let i = 0; i < 8; i++) {
+        const g = captureGrayFrame();
+        if (g) frames.push(g);
+        await new Promise(r => setTimeout(r, 120));
+      }
+      if (frames.length > 0) {
+        const avg = new Float32Array(W * H);
+        for (const g of frames) {
+          for (let i = 0; i < avg.length; i++) avg[i] += g[i];
+        }
+        for (let i = 0; i < avg.length; i++) avg[i] /= frames.length;
+        state.baselineGray = avg;
+      }
+      state.calibrating = false;
+      state.lastTickAt = Date.now();
+      updateUI();
+    }
+
+    function evaluateFrame() {
+      const gray = captureGrayFrame();
+      if (!gray || !state.baselineGray) return;
+
+      let sumCur = 0, sumBase = 0;
+      for (let i = 0; i < gray.length; i++) {
+        sumCur += gray[i];
+        sumBase += state.baselineGray[i];
+      }
+      const meanShift = (sumCur - sumBase) / gray.length;
+
+      let diffWeightedSum = 0, weightSum = 0, darkWeightedSum = 0;
+      for (let y = 0; y < H; y++) {
+        const yWeight = (y / H) < 0.75 ? 1.2 : 0.7;
+        for (let x = 0; x < W; x++) {
+          const nx = Math.abs(x / W - 0.5) * 2;
+          const xWeight = nx < 0.75 ? 1.15 : 0.75;
+          const w = yWeight * xWeight;
+          const idx = y * W + x;
+          const alignedCur = gray[idx] - meanShift;
+          diffWeightedSum += (Math.abs(alignedCur - state.baselineGray[idx]) / 255) * w;
+          if (alignedCur < DARK_GRAY_CUTOFF) darkWeightedSum += w;
+          weightSum += w;
+        }
+      }
+
+      const rawDiff = diffWeightedSum / weightSum;
+      const rawDark = darkWeightedSum / weightSum;
+
+      state.smoothDiff = state.smoothDiff === 0 ? rawDiff : state.smoothDiff * 0.75 + rawDiff * 0.25;
+      state.smoothDark = state.smoothDark === 0 ? rawDark : state.smoothDark * 0.75 + rawDark * 0.25;
+      state.diffRatio = state.smoothDiff;
+      state.darkRatio = state.smoothDark;
+
+      const preset = PRESETS[document.getElementById('sensitivity').value] || PRESETS.medium;
+      const reasons = [];
+      if (state.diffRatio >= preset.diff) reasons.push('姿勢偏離基準');
+      if (state.darkRatio >= preset.dark) reasons.push('頭部靠近／畫面偏暗');
+      state.reasons = reasons;
+    }
+
+    function getCooldownDurationMs() {
+      if (state.mode === 'demo') return DEMO_COOLDOWN_MS;
+      return DAILY_BACKOFF_MS[Math.min(state.backoffIndex, DAILY_BACKOFF_MS.length - 1)];
+    }
+
+    function triggerReminder(level) {
+      const now = Date.now();
+      if (now - state.lastAlertAt < 1200) return;
+
+      state.lastAlertAt = now;
+      state.alertCount += 1;
+      recordAlertToHistory();
+      state.cooldownEndAt = now + getCooldownDurationMs();
+
+      if (state.mode === 'daily') {
+        state.backoffIndex = Math.min(state.backoffIndex + 1, DAILY_BACKOFF_MS.length - 1);
+      }
+
+      const reasonText = state.reasons.length ? state.reasons.join('、') : '姿態偏離';
+      playBeep(level);
+      dispatchNotification(level, reasonText);
+    }
+
+    function stepLogic(now) {
+      if (state.lastTickAt === null) {
+        state.lastTickAt = now;
+        return;
+      }
+      const prevTickAt = state.lastTickAt;
+      const rawDelta = Math.max(0, now - prevTickAt);
+      state.lastTickAt = now;
+      const deltaMs = Math.min(rawDelta, 2000);
+
+      if (state.cooldownEndAt > 0 && now >= state.cooldownEndAt) {
+        state.cooldownEndAt = 0;
+      }
+
+      if (!state.running || state.calibrating || !state.baselineGray) return;
+
+      if (!state.lastFrameAt || now - state.lastFrameAt >= 180) {
+        state.lastFrameAt = now;
+        evaluateFrame();
+      }
+
+      const hasIssue = state.reasons.length > 0;
+      state.sessionTotalMs += deltaMs;
+      recordDeltaToHistory(now - deltaMs, now, !hasIssue);
+
+      if (hasIssue) {
+        state.sessionBadMs += deltaMs;
+        state.goodStreakMs = 0;
+        state.streakMs = state.streakMs + deltaMs > BUFFER_MS
+          ? state.streakMs + deltaMs
+          : Math.min(BUFFER_MS, state.streakMs + deltaMs);
+
+        const effectiveBadMs = Math.max(0, state.streakMs - BUFFER_MS);
+        if (effectiveBadMs >= DANGER_MS) {
+          state.severity = 'danger';
+          if (state.cooldownEndAt === 0) triggerReminder('danger');
+        } else if (effectiveBadMs >= WARN_MS) {
+          state.severity = 'warn';
+          if (state.cooldownEndAt === 0) triggerReminder('warn');
+        } else {
+          state.severity = 'ok';
+        }
+      } else {
+        state.sessionGoodMs += deltaMs;
+        state.streakMs = 0;
+        state.goodStreakMs += deltaMs;
+        state.severity = 'ok';
+        if (state.goodStreakMs >= RECOVERY_MS && state.mode === 'daily') {
+          state.backoffIndex = 0;
+        }
+      }
+    }
+
+    function updateCareCard(cooldownLeftMs) {
+      const title = document.getElementById('careTitle');
+      const summary = document.getElementById('careSummary');
+      const steps = document.getElementById('careSteps');
+
+      if (state.severity === 'danger') {
+        title.textContent = '肩頸舒緩與護眼引導（嚴重提醒）';
+        summary.textContent = '連續偏離已達門檻，建議花 20 秒放鬆：';
+        steps.innerHTML = `
+          <li><strong>收下巴</strong>：輕輕把下巴往後收，讓頸椎回到正位。</li>
+          <li><strong>繞肩 3 圈</strong>：雙肩往上提、往後轉再放下。</li>
+          <li><strong>20-20-20 護眼</strong>：看 6 公尺外物體 20 秒。</li>
+        `;
+      } else if (state.severity === 'warn' || cooldownLeftMs > 0) {
+        title.textContent = '智慧休息與伸展建議';
+        summary.textContent = cooldownLeftMs > 0
+          ? `冷卻倒數中（剩 ${(cooldownLeftMs / 1000).toFixed(1)}s），可順手微調：`
+          : '偵測到輕微偏離，建議調整：';
+        steps.innerHTML = `
+          <li><strong>胸口微開</strong>：肩膀放鬆下沉，避免拱背。</li>
+          <li><strong>調整距離</strong>：與螢幕保持約一臂距離。</li>
+        `;
+      } else {
+        title.textContent = '智慧休息與伸展建議';
+        summary.textContent = '目前坐姿穩定，維持這個節奏即可。';
+        steps.innerHTML = `
+          <li>每 30～45 分鐘起身活動或伸展手腕。</li>
+          <li>若環境光線改變，可按「校準基準（8 幀）」重新建立。</li>
+        `;
+      }
+    }
+
+    function updateUI() {
+      const now = Date.now();
+      const cooldownLeftMs = state.cooldownEndAt > 0 ? Math.max(0, state.cooldownEndAt - now) : 0;
+
+      const hasSession = state.sessionTotalMs > 0;
+      const goodRate = hasSession ? (state.sessionGoodMs / state.sessionTotalMs) * 100 : 100;
+      const recoveryBonus = Math.min(5, (state.goodStreakMs / 15000) * 5);
+      const healthScore = hasSession
+        ? Math.max(0, Math.min(100, Math.round(goodRate * 0.95 + recoveryBonus)))
+        : 100;
+
+      const banner = document.getElementById('statusBanner');
+      const bannerText = document.getElementById('bannerText');
+      const videoBox = document.getElementById('videoBox');
+
+      banner.className = 'banner ' + state.severity;
+      videoBox.className = 'video-box state-' + state.severity;
+
+      if (!state.running) {
+        bannerText.textContent = '尚未開鏡 — 點擊「開啟鏡頭」即可開始';
+      } else if (state.calibrating) {
+        bannerText.textContent = '正在擷取 8 幀基準畫面，請自然坐直…';
+      } else if (state.severity === 'danger') {
+        bannerText.textContent = `嚴重不良提醒：${state.reasons.join('、')}（${cooldownLeftMs > 0 ? '冷卻中' : '準備提醒'}）`;
+      } else if (state.severity === 'warn') {
+        bannerText.textContent = `輕微不良提醒：${state.reasons.join('、')}（${cooldownLeftMs > 0 ? '冷卻中' : '準備提醒'}）`;
+      } else if (state.goodStreakMs > 0 && state.goodStreakMs < RECOVERY_MS && state.sessionBadMs > 0) {
+        bannerText.textContent = `坐姿恢復中（還差 ${((RECOVERY_MS - state.goodStreakMs) / 1000).toFixed(1)}s 重置階梯）`;
+      } else {
+        bannerText.textContent = '坐姿良好 — 持續本機監測中';
+      }
+
+      const lvLabel = state.mode === 'demo'
+        ? '展示 (15s)'
+        : `Lv.${Math.min(state.backoffIndex + 1, 3)} (${[1, 3, 5][Math.min(state.backoffIndex, 2)]}m)`;
+
+      document.getElementById('healthScore').textContent = `${healthScore} 分`;
+      document.getElementById('goodRate').textContent = hasSession ? `${goodRate.toFixed(1)}%` : '—';
+      document.getElementById('badTotal').textContent = `${(state.sessionBadMs / 1000).toFixed(1)}s`;
+      document.getElementById('cooldownLeft').textContent = `${(cooldownLeftMs / 1000).toFixed(1)}s`;
+      document.getElementById('streaks').textContent =
+        `${(Math.max(0, state.streakMs - BUFFER_MS) / 1000).toFixed(1)}s / ${(state.goodStreakMs / 1000).toFixed(1)}s`;
+      document.getElementById('backoffInfo').textContent = `${lvLabel} · ${state.alertCount} 次`;
+      document.getElementById('metrics').textContent =
+        `${state.diffRatio.toFixed(3)} / ${state.darkRatio.toFixed(3)}`;
+      document.getElementById('reasonsText').textContent =
+        state.reasons.length ? state.reasons.join('、') : (state.baselineGray ? '無偏離' : '等待基準');
+      document.getElementById('visibilityBadge').textContent =
+        document.hidden ? '背景分頁（巡檢中）' : '前景中';
+      document.getElementById('notifyStatusText').textContent =
+        `提醒狀態：${state.lastNotifyStatus}`;
+
+      updateCareCard(cooldownLeftMs);
+      renderHistoryUI();
+    }
+
+    function loop() {
+      stepLogic(Date.now());
+      updateUI();
+      rafId = requestAnimationFrame(loop);
+    }
+
+    function startWatchdog() {
+      if (watchdogId) clearInterval(watchdogId);
+      watchdogId = setInterval(() => {
+        stepLogic(Date.now());
+        updateUI();
+      }, 500);
+    }
+
+    async function toggleCamera() {
+      const btn = document.getElementById('btnToggleCam');
+      if (!state.running) {
+        try {
+          await ensureNotificationPermissionOnce(false);
+          state.stream = await navigator.mediaDevices.getUserMedia({
+            video: { facingMode: 'user', width: 640, height: 480 },
+            audio: false
+          });
+          video.srcObject = state.stream;
+          await video.play();
+          state.running = true;
+          state.lastTickAt = Date.now();
+          btn.textContent = '關閉鏡頭';
+          await calibrateBaseline();
+        } catch (err) {
+          alert('無法開啟鏡頭，請確認相機權限：' + err.message);
+        }
+      } else {
+        state.running = false;
+        saveHistory();
+        if (state.stream) state.stream.getTracks().forEach(t => t.stop());
+        video.srcObject = null;
+        btn.textContent = '開啟鏡頭';
+        updateUI();
+      }
+    }
+
+    document.querySelectorAll('.swatch-btn').forEach(btn => {
+      btn.addEventListener('click', () => applyPresetTheme(btn.dataset.theme));
+    });
+    document.getElementById('customAccent').addEventListener('input', applyCustomColors);
+    document.getElementById('customBg').addEventListener('input', applyCustomColors);
+
+    document.getElementById('btnOpenTour').addEventListener('click', () => openTour(0));
+    document.getElementById('btnSkipTour').addEventListener('click', closeTour);
+    document.getElementById('btnTourPrev').addEventListener('click', () => openTour(state.tourIndex - 1));
+    document.getElementById('btnTourNext').addEventListener('click', () => openTour(state.tourIndex + 1));
+    document.getElementById('btnTourStartCam').addEventListener('click', async () => {
+      closeTour();
+      if (!state.running) await toggleCamera();
+    });
+
+    document.getElementById('btnToggleCam').addEventListener('click', toggleCamera);
+    document.getElementById('btnCalibrate').addEventListener('click', calibrateBaseline);
+
+    document.getElementById('btnResetCooldown').addEventListener('click', () => {
+      state.cooldownEndAt = 0;
+      state.backoffIndex = 0;
+      state.streakMs = 0;
+      updateUI();
+    });
+
+    document.getElementById('btnResetStats').addEventListener('click', () => {
+      state.sessionTotalMs = 0;
+      state.sessionGoodMs = 0;
+      state.sessionBadMs = 0;
+      state.alertCount = 0;
+      state.cooldownEndAt = 0;
+      state.backoffIndex = 0;
+      state.streakMs = 0;
+      state.goodStreakMs = 0;
+      state.smoothDiff = 0;
+      state.smoothDark = 0;
+      updateUI();
+    });
+
+    document.getElementById('btnExportCsv').addEventListener('click', exportHistoryCsv);
+    document.getElementById('btnClearHistory').addEventListener('click', () => {
+      if (!confirm('確定要清除所有本機歷史良率紀錄嗎？')) return;
+      historyMap = {};
+      saveHistory();
+      updateUI();
+    });
+
+    document.getElementById('btnModeDaily').addEventListener('click', (e) => {
+      state.mode = 'daily';
+      state.cooldownEndAt = 0;
+      e.target.classList.add('active');
+      document.getElementById('btnModeDemo').classList.remove('active');
+      updateUI();
+    });
+
+    document.getElementById('btnModeDemo').addEventListener('click', (e) => {
+      state.mode = 'demo';
+      state.cooldownEndAt = 0;
+      e.target.classList.add('active');
+      document.getElementById('btnModeDaily').classList.remove('active');
+      updateUI();
+    });
+
+    document.getElementById('btnDnd').addEventListener('click', (e) => {
+      state.dnd = !state.dnd;
+      e.target.textContent = `安靜模式：${state.dnd ? '開' : '關'}`;
+      e.target.classList.toggle('active', state.dnd);
+      updateUI();
+    });
+
+    document.getElementById('btnTestNotify').addEventListener('click', async () => {
+      playBeep('warn');
+      await ensureNotificationPermissionOnce(true);
+      dispatchNotification('warn', '這是一則測試提醒');
+      updateUI();
+    });
+
+    document.addEventListener('visibilitychange', () => {
+      state.lastTickAt = Date.now();
+      saveHistory();
+      updateUI();
+    });
+
+    window.addEventListener('beforeunload', saveHistory);
+
+    loadHistory();
+
+    try {
+      const saved = JSON.parse(localStorage.getItem(THEME_STORAGE_KEY) || 'null');
+      if (saved && saved.key && THEMES[saved.key]) applyPresetTheme(saved.key);
+      else if (saved && saved.custom) applyThemeVars(saved.custom, '');
+      else applyPresetTheme('cream');
+    } catch (_) {
+      applyPresetTheme('cream');
+    }
+
+    startWatchdog();
+    rafId = requestAnimationFrame(loop);
+
+    let hideTour = false;
+    try { hideTour = localStorage.getItem(TOUR_STORAGE_KEY) === '1'; } catch (_) {}
+    if (!hideTour) openTour(0);
+  </script>
+</body>
+</html>
